@@ -1,5 +1,7 @@
 {
-  "name": "my-bluetooth-printer",
+  "name": "thermal.ink",
+  "author": "Daniel Toquica",
+  "description": "La herramienta universal para imprimir tickets Bluetooth desde cualquier navegador. Sin drivers, sin cables, solo diseño.",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -9,6 +11,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "esc-pos-encoder": "^3.0.0",
     "next": "16.2.0",
     "react": "19.2.4",
     "react-dom": "19.2.4"
