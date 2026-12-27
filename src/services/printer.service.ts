@@ -13,6 +13,7 @@ export interface PrintBlock {
 
 interface EscPosEncoderInstance {
   initialize(): EscPosEncoderInstance;
+  codepage(value: string): EscPosEncoderInstance;
   align(value: string): EscPosEncoderInstance;
   text(value: string): EscPosEncoderInstance;
   newline(): EscPosEncoderInstance;
@@ -32,6 +33,42 @@ const EncoderClass =
   (moduleUnknown as { default: EscPosEncoderConstructor }).default ||
   (moduleUnknown as EscPosEncoderConstructor);
 
+export type PrinterErrorCode =
+  | "error_unsupported"
+  | "error_gatt"
+  | "error_service"
+  | "error_channel";
+
+export type PrinterStatus =
+  | "ready"
+  | "empty"
+  | "connecting"
+  | "coding"
+  | "printing"
+  | "success"
+  | "cancelled"
+  | "error_range"
+  | "error_unknown"
+  | PrinterErrorCode;
+
+export class PrinterError extends Error {
+  readonly code: PrinterErrorCode;
+
+  constructor(code: PrinterErrorCode) {
+    super(code);
+    this.name = "PrinterError";
+    this.code = code;
+  }
+}
+
+export function statusFromError(error: unknown): PrinterStatus {
+  if (error instanceof PrinterError) return error.code;
+  const message = error instanceof Error ? error.message : "";
+  if (/cancel/i.test(message)) return "cancelled";
+  if (message.includes("range")) return "error_range";
+  return "error_unknown";
+}
+
 export class PrinterService {
   private device: BluetoothDevice | null = null;
   private readonly services = [
@@ -40,13 +77,15 @@ export class PrinterService {
   ];
 
   async connect(): Promise<BluetoothRemoteGATTCharacteristic> {
+    if (!navigator.bluetooth) throw new PrinterError("error_unsupported");
+
     this.device = await navigator.bluetooth.requestDevice({
       acceptAllDevices: true,
       optionalServices: this.services,
     });
 
     const server = await this.device.gatt?.connect();
-    if (!server) throw new Error("GATT no disponible");
+    if (!server) throw new PrinterError("error_gatt");
 
     let service: BluetoothRemoteGATTService | undefined;
 
@@ -59,20 +98,21 @@ export class PrinterService {
       }
     }
 
-    if (!service) throw new Error("Servicio no encontrado");
+    if (!service) throw new PrinterError("error_service");
 
     const characteristics = await service.getCharacteristics();
     const characteristic = characteristics.find(
       (c) => c.properties.write || c.properties.writeWithoutResponse,
     );
 
-    if (!characteristic) throw new Error("Canal de escritura no encontrado");
+    if (!characteristic) throw new PrinterError("error_channel");
     return characteristic;
   }
 
   generateContent(blocks: PrintBlock[]): Uint8Array {
     const encoder = new EncoderClass();
-    encoder.initialize();
+    // "auto" switches the code page only for characters the current one lacks.
+    encoder.initialize().codepage("auto");
 
     blocks.forEach((block) => {
       encoder.align(block.align);

@@ -100,7 +100,7 @@ export default function CanvaPrinterPage() {
               {t.print}
             </button>
             <p className="mt-4 text-center text-[10px] font-mono font-bold text-blue-500 uppercase tracking-widest">
-              {status}
+              {t.status[status]}
             </p>
           </div>
         </aside>

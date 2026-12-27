@@ -1,43 +1,45 @@
 import { useState } from "react";
-import { PrinterService, PrintBlock } from "@/services/printer.service";
+import {
+  PrinterService,
+  PrintBlock,
+  PrinterStatus,
+  statusFromError,
+} from "@/services/printer.service";
 
 const printerService = new PrinterService();
 
 export function usePrinter() {
-  const [status, setStatus] = useState("Listo");
+  const [status, setStatus] = useState<PrinterStatus>("ready");
 
   const printCanvas = async (blocks: PrintBlock[]) => {
     if (blocks.length === 0) {
-      setStatus("Error: No hay contenido");
+      setStatus("empty");
       return;
     }
 
     try {
-      setStatus("Conectando...");
+      setStatus("connecting");
       const characteristic = await printerService.connect();
 
-      setStatus("Codificando...");
+      setStatus("coding");
       const data = printerService.generateContent(blocks);
 
-      setStatus("Imprimiendo...");
+      setStatus("printing");
       const chunkSize = 20;
       for (let i = 0; i < data.length; i += chunkSize) {
         const chunk = data.slice(i, i + chunkSize);
         await characteristic.writeValue(chunk);
       }
 
-      setStatus("¡Impresión exitosa!");
+      setStatus("success");
 
       setTimeout(() => {
         printerService.disconnect();
-        setStatus("Listo");
+        setStatus("ready");
       }, 2000);
     } catch (error) {
       console.error(error);
-      const msg = (error as Error).message;
-      setStatus(
-        msg.includes("range") ? "Error: Acerque la impresora" : "Error: " + msg,
-      );
+      setStatus(statusFromError(error));
     }
   };
 
